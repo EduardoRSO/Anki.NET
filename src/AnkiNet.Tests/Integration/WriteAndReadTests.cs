@@ -17,6 +17,41 @@ public class WriteAndReadTests
         actualCollection.Should().BeEquivalentTo(expectedCollection);
     }
 
+    [Fact]
+    public async Task WhenWriteThenRead_WithMetadata_ThenMetadataIsPreserved()
+    {
+        var collection = CreateCollectionWithMetadata();
+
+        using var stream = new MemoryStream();
+        await AnkiFileWriter.WriteToStreamAsync(stream, collection);
+
+        var actualCollection = await AnkiFileReader.ReadFromStreamAsync(stream);
+
+        // Verify note metadata is preserved
+        var actualNote = actualCollection.Decks[1].Cards[0].Note;
+        actualNote.Guid.Should().Be("custom-guid-1");
+        actualNote.Tags.Should().Be(" tag1 tag2 ");
+        actualNote.ModifiedDateTime.Should().Be(1609459200000); // 2021-01-01 00:00:00 UTC
+        actualNote.UpdateSequenceNumber.Should().Be(123);
+        actualNote.SortField.Should().Be("Question content");
+
+        // Verify field properties are preserved
+        var actualNoteType = actualCollection.NoteTypes[0];
+        actualNoteType.Fields[0].Name.Should().Be("Question");
+        actualNoteType.Fields[0].Font.Should().Be("Verdana");
+        actualNoteType.Fields[0].FontSize.Should().Be(16);
+        actualNoteType.Fields[0].IsRightToLeft.Should().BeFalse();
+        actualNoteType.Fields[0].IsSticky.Should().BeTrue();
+        actualNoteType.Fields[0].Description.Should().Be("The question to ask");
+
+        actualNoteType.Fields[1].Name.Should().Be("Answer");
+        actualNoteType.Fields[1].Font.Should().Be("Arial");
+        actualNoteType.Fields[1].FontSize.Should().Be(18);
+        actualNoteType.Fields[1].IsRightToLeft.Should().BeFalse();
+        actualNoteType.Fields[1].IsSticky.Should().BeFalse();
+        actualNoteType.Fields[1].Description.Should().Be("The answer");
+    }
+
     private static AnkiCollection CreateCollection()
     {
         var cardTypes = new[]
@@ -58,6 +93,42 @@ public class WriteAndReadTests
         var deckId = collection.CreateDeck("C# Test");
         collection.CreateNote(deckId, noteTypeId, "Bonjour", "Hello", "B... H...");
         collection.CreateNote(deckId, noteTypeId, "Salut", "Hi", "S... Hi...");
+
+        return collection;
+    }
+
+    private static AnkiCollection CreateCollectionWithMetadata()
+    {
+        // Create fields with custom properties
+        var fields = new[]
+        {
+            new AnkiField("Question", 0, "Verdana", 16, isRightToLeft: false, isSticky: true, "The question to ask"),
+            new AnkiField("Answer", 1, "Arial", 18, isRightToLeft: false, isSticky: false, "The answer")
+        };
+
+        var cardTypes = new[]
+        {
+            new AnkiCardType("Card", 0, "{{Question}}", "{{Answer}}")
+        };
+
+        var css = @".card { font-family: arial; }";
+        var noteType = new AnkiNoteType("Custom Type", cardTypes, fields, css);
+
+        var collection = new AnkiCollection();
+        var noteTypeId = collection.CreateNoteType(noteType);
+
+        var deckId = collection.CreateDeck("Metadata Test");
+
+        // Create a note with full metadata
+        collection.CreateNoteWithMetadata(
+            deckId: deckId,
+            noteTypeId: noteTypeId,
+            fields: new[] { "Question content", "Answer content" },
+            guid: "custom-guid-1",
+            tags: " tag1 tag2 ",
+            modifiedDateTime: 1609459200000, // 2021-01-01 00:00:00 UTC
+            updateSequenceNumber: 123
+        );
 
         return collection;
     }
