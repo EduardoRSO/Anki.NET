@@ -69,15 +69,15 @@ internal sealed class InternalConverter
                         BFont = string.Empty,
                         BSize = 0
                     }).ToArray(),
-                    Fields = nt.FieldNames.Select((field, index) => new JsonField
+                    Fields = nt.Fields.Select(field => new JsonField
                     {
-                        FieldName = field,
-                        FieldNumber = index,
-                        IsRightToLeft = false,
-                        IsSticky = false,
-                        Font = "Arial", // TODO Make this customizable?
-                        FontSize = 20, // TODO Make this customizable?
-                        Description = string.Empty,
+                        FieldName = field.Name,
+                        FieldNumber = field.Ordinal,
+                        IsRightToLeft = field.IsRightToLeft,
+                        IsSticky = field.IsSticky,
+                        Font = field.Font,
+                        FontSize = field.FontSize,
+                        Description = field.Description ?? string.Empty,
                         Media = null
                     }).ToArray(),
                     RequiredFields = new object[]
@@ -167,14 +167,14 @@ internal sealed class InternalConverter
 
         result.Notes = allNotes.Select(n => new Note(
             n.Id,
-            Guid.NewGuid().ToString().Substring(0, 10),
+            !string.IsNullOrEmpty(n.Guid) ? n.Guid : Guid.NewGuid().ToString().Substring(0, 10),
             n.NoteTypeId,
-            0,
-            0,
-            "",
+            n.ModifiedDateTime > 0 ? n.ModifiedDateTime : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            n.UpdateSequenceNumber >= 0 ? n.UpdateSequenceNumber : -1,
+            n.Tags,
             n.Fields,
-            n.Fields[0], // TODO Check this is correct
-            0, // TODO Check this is correct
+            !string.IsNullOrEmpty(n.SortField) ? n.SortField : (n.Fields.Length > 0 ? n.Fields[0] : ""),
+            n.FieldChecksum,
             0,
             ""
         )).ToArray();
@@ -222,12 +222,20 @@ internal sealed class InternalConverter
                 );
             }).ToArray();
 
-            var fields = model.Fields.Select(field =>
+            var ankiFields = model.Fields.Select(field =>
             {
-                return field.FieldName;
+                return new AnkiField(
+                    field.FieldName,
+                    field.FieldNumber,
+                    field.Font,
+                    field.FontSize,
+                    field.IsRightToLeft,
+                    field.IsSticky,
+                    field.Description
+                );
             }).ToArray();
 
-            var noteType = new AnkiNoteType(model.Id, model.Name, cardTypes, fields, model.Css);
+            var noteType = new AnkiNoteType(model.Id, model.Name, cardTypes, ankiFields, model.Css);
             resultCollection.AddNoteType(noteType);
         }
 
@@ -251,7 +259,19 @@ internal sealed class InternalConverter
 
             var ids = cardsForThisNote.Select(c => (c.Ordinal, c.Id)).ToArray();
 
-            resultCollection.AddNoteWithCards(note.Id, deckId, note.ModelId, note.Fields, ids);
+            resultCollection.AddNoteWithCards(
+                note.Id, 
+                deckId, 
+                note.ModelId, 
+                note.Fields, 
+                ids,
+                note.Guid,
+                note.Tags,
+                note.ModificationDateTime,
+                note.UpdateSequenceNumber,
+                note.SortField,
+                note.FieldChecksum
+            );
         }
 
         // Ignore RevLogs and Graves
