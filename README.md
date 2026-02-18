@@ -86,6 +86,52 @@ collection.CreateNote(deckId, notetypeId, "Hello", "Bonjour", "");
 collection.CreateNote(deckId, noteTypeId, "House", "Maison", "Starts with \"M\"");
 ```
 
+#### Creating Notes with Metadata
+
+You can now create notes with full control over metadata (Guid, tags, timestamps):
+
+```csharp
+collection.CreateNoteWithMetadata(
+    deckId: deckId,
+    noteTypeId: noteTypeId,
+    fields: new[] { "Hello", "Bonjour" },
+    guid: "custom-guid-123",
+    tags: " vocabulary french ",
+    modifiedDateTime: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+    updateSequenceNumber: 1
+);
+```
+
+#### Custom Field Properties
+
+Define field formatting and behavior properties:
+
+```csharp
+var fields = new[]
+{
+    new AnkiField("Front", 0) 
+    { 
+        Font = "Verdana", 
+        FontSize = 16,
+        IsSticky = true,
+        Description = "The question to ask"
+    },
+    new AnkiField("Back", 1) 
+    { 
+        Font = "Georgia", 
+        FontSize = 14,
+        IsRightToLeft = false
+    }
+};
+
+var noteType = new AnkiNoteType(
+    name: "Custom Basic",
+    cardTypes: cardTypes,
+    fields: fields,
+    css: "..."
+);
+```
+
 ### Set CSS
 
 ``` csharp
