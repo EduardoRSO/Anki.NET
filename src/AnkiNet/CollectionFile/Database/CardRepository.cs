@@ -11,19 +11,23 @@ internal class CardRepository : SqliteRepository<card>
 
     protected override string TableName => "[cards]";
 
-    protected override string Columns =>
-        "[id], [nid], [did], [ord], [mod], " +
-        "[usn], [type], [queue], [due], [ivl], " +
-        "[factor], [reps], [lapses], [left], [odue]," +
-        "[odid], [flags], [data]";
+    protected override IReadOnlyList<string> Columns { get; } =
+    [
+        "[id]", "[nid]", "[did]", "[ord]", "[mod]",
+        "[usn]", "[type]", "[queue]", "[due]", "[ivl]",
+        "[factor]", "[reps]", "[lapses]", "[left]", "[odue]",
+        "[odid]", "[flags]", "[data]"
+    ];
 
-    protected override string GetValues(card i)
+    protected override IReadOnlyList<object> GetValues(card i)
     {
         return
-            $"{i.id},{i.nid},{i.did},{i.ord},{i.mod}," +
-            $"{i.usn},{i.type},{i.queue},{i.due},{i.ivl}," +
-            $"{i.factor},{i.reps},{i.lapses},{i.left},{i.odue}," +
-            $"{i.odid},{i.flags},'{i.data}'";
+        [
+            i.id, i.nid, i.did, i.ord, i.mod,
+            i.usn, i.type, i.queue, i.due, i.ivl,
+            i.factor, i.reps, i.lapses, i.left, i.odue,
+            i.odid, i.flags, i.data
+        ];
     }
 
     protected override card Map(SqliteDataReader reader)
