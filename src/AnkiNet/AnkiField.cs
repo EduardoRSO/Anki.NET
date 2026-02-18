@@ -38,7 +38,7 @@ public readonly record struct AnkiField
     /// <summary>
     /// Optional description or notes for this field.
     /// </summary>
-    public string? Description { get; init; }
+    public string Description { get; init; }
 
     /// <summary>
     /// Create a new field definition with minimal properties.
@@ -53,7 +53,7 @@ public readonly record struct AnkiField
         FontSize = 20;
         IsRightToLeft = false;
         IsSticky = false;
-        Description = null;
+        Description = string.Empty;
     }
 
     /// <summary>
@@ -74,6 +74,6 @@ public readonly record struct AnkiField
         FontSize = fontSize;
         IsRightToLeft = isRightToLeft;
         IsSticky = isSticky;
-        Description = description;
+        Description = description ?? string.Empty;;
     }
 }

@@ -179,6 +179,80 @@ public class AnkiCollection
         }
     }
 
+    /// <summary>
+    /// Create and add a new note with metadata and associated cards to the collection.
+    /// </summary>
+    /// <param name="deckId">Id of the deck to insert the note and cards to.</param>
+    /// <param name="noteTypeId">Id of the note type (template) to use to create the note and cards.</param>
+    /// <param name="fields">Fields of the note to create.</param>
+    /// <param name="guid">Global unique identifier for this note (use empty string to auto-generate).</param>
+    /// <param name="tags">Space-separated tags for this note.</param>
+    /// <param name="modifiedDateTime">Modification timestamp in milliseconds (use 0 for current time).</param>
+    /// <param name="updateSequenceNumber">Update sequence number for sync tracking (use -1 for default).</param>
+    /// <exception cref="ArgumentException">If the deckId, noteTypeId do not exist, or if the fields count exceeds the note type's field count.</exception>
+    public void CreateNoteWithMetadata(
+        long deckId, 
+        long noteTypeId, 
+        string[] fields,
+        string guid = "",
+        string tags = "",
+        long modifiedDateTime = 0,
+        long updateSequenceNumber = -1)
+    {
+        if (!_decks.ContainsKey(deckId))
+        {
+            throw new ArgumentException($"Unknown deck id '{deckId} in this collection");
+        }
+
+        if (!_noteTypes.TryGetValue(noteTypeId, out var existingNoteType))
+        {
+            throw new ArgumentException($"Unknown note type '{noteTypeId}' in this collection");
+        }
+
+        if (fields.Length > existingNoteType.FieldNames.Length)
+        {
+            throw new ArgumentException($"Cannot create a note with more fields ({fields.Length}) than the note type ({existingNoteType.FieldNames.Length})");
+        }
+
+        var newNoteId = IdFactory.Create();
+        while (_notes.ContainsKey(newNoteId))
+        {
+            newNoteId++;
+        }
+
+        // Preserve what the user provided - don't auto-generate
+        var sortField = fields.Length > 0 ? fields[0] : string.Empty;
+
+        // Create the note with metadata
+        var note = new AnkiNote(
+            newNoteId, 
+            existingNoteType.Id, 
+            fields, 
+            guid,
+            tags,
+            0, // CreatedDateTime - set by InternalConverter when writing
+            modifiedDateTime,
+            updateSequenceNumber,
+            sortField,
+            0 // FieldChecksum - can be calculated later
+        );
+        _notes.Add(newNoteId, note);
+
+        // Create at least one card type
+        foreach (var cardType in existingNoteType.CardTypes)
+        {
+            var newCardId = IdFactory.Create();
+            while (_cards.ContainsKey(newCardId))
+            {
+                newCardId++;
+            }
+
+            var newCard = new AnkiCard(newCardId, note, cardType.Ordinal);
+            _cards.Add(newCardId, newCard);
+            _decks[deckId].AddCard(newCard);
+        }
+    }
+
     internal void AddNoteType(AnkiNoteType noteType)
     {
         if (_noteTypes.ContainsKey(noteType.Id))
@@ -208,6 +282,30 @@ public class AnkiCollection
     internal void AddNoteWithCards(long noteId, long deckId, long noteTypeId, string[] fields, (long Ordinal, long Id)[] cardIds)
     {
         var note = new AnkiNote(noteId, noteTypeId, fields);
+        _notes.Add(noteId, note);
+
+        foreach (var (ordinal, id) in cardIds)
+        {
+            var newCard = new AnkiCard(id, note, ordinal);
+            _cards.Add(id, newCard);
+            _decks[deckId].AddCard(newCard);
+        }
+    }
+
+    internal void AddNoteWithCards(
+        long noteId, 
+        long deckId, 
+        long noteTypeId, 
+        string[] fields, 
+        (long Ordinal, long Id)[] cardIds,
+        string guid,
+        string tags,
+        long modifiedDateTime,
+        long updateSequenceNumber,
+        string sortField,
+        long fieldChecksum)
+    {
+        var note = new AnkiNote(noteId, noteTypeId, fields, guid, tags, 0, modifiedDateTime, updateSequenceNumber, sortField, fieldChecksum);
         _notes.Add(noteId, note);
 
         foreach (var (ordinal, id) in cardIds)

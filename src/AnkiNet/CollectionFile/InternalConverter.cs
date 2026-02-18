@@ -167,13 +167,13 @@ internal sealed class InternalConverter
 
         result.Notes = allNotes.Select(n => new Note(
             n.Id,
-            !string.IsNullOrEmpty(n.Guid) ? n.Guid : Guid.NewGuid().ToString().Substring(0, 10),
+            n.Guid,
             n.NoteTypeId,
-            n.ModifiedDateTime > 0 ? n.ModifiedDateTime : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            n.UpdateSequenceNumber >= 0 ? n.UpdateSequenceNumber : -1,
+            n.ModifiedDateTime,
+            n.UpdateSequenceNumber,
             n.Tags,
             n.Fields,
-            !string.IsNullOrEmpty(n.SortField) ? n.SortField : (n.Fields.Length > 0 ? n.Fields[0] : ""),
+            n.SortField,
             n.FieldChecksum,
             0,
             ""
