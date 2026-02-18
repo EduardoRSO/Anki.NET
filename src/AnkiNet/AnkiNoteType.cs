@@ -32,13 +32,31 @@ public record struct AnkiNoteType
     public string? Css { get; }
 
     /// <summary>
+    /// Field definitions including name, ordinal, font, size, and other properties.
+    /// </summary>
+    public AnkiField[] Fields { get; }
+
+    /// <summary>
     /// Create a new note type, with undefined Id, to pass to <see cref="AnkiCollection.CreateNoteType(AnkiNoteType)"/>.
     /// </summary>
     /// <param name="name">Name of the note type.</param>
     /// <param name="cardTypes">Card types (templates) of the note type.</param>
     /// <param name="fieldNames">Field names of the note type, used in the <see cref="AnkiCardType"/> templates.</param>
     /// <param name="css">CSS to apply on the <see cref="AnkiCardType"/> templates</param>
-    public AnkiNoteType(string name, AnkiCardType[] cardTypes, string[] fieldNames, string? css = null) : this(-1, name, cardTypes, fieldNames, css)
+    public AnkiNoteType(string name, AnkiCardType[] cardTypes, string[] fieldNames, string? css = null) 
+        : this(-1, name, cardTypes, fieldNames, css)
+    {
+    }
+
+    /// <summary>
+    /// Create a new note type with custom field definitions, with undefined Id.
+    /// </summary>
+    /// <param name="name">Name of the note type.</param>
+    /// <param name="cardTypes">Card types (templates) of the note type.</param>
+    /// <param name="fields">Field definitions including properties.</param>
+    /// <param name="css">CSS to apply on the <see cref="AnkiCardType"/> templates</param>
+    public AnkiNoteType(string name, AnkiCardType[] cardTypes, AnkiField[] fields, string? css = null) 
+        : this(-1, name, cardTypes, fields, css)
     {
     }
 
@@ -53,6 +71,24 @@ public record struct AnkiNoteType
         Name = name;
         CardTypes = cardTypes;
         FieldNames = fieldNames;
+        Css = css;
+        
+        // Create default AnkiField array from field names
+        Fields = fieldNames.Select((name, index) => new AnkiField(name, index)).ToArray();
+    }
+
+    internal AnkiNoteType(long id, string name, AnkiCardType[] cardTypes, AnkiField[] fields, string? css)
+    {
+        if (cardTypes.Length < 1)
+        {
+            throw new ArgumentException("AnkiNoteType needs at least one AnkiCardType");
+        }
+
+        Id = id;
+        Name = name;
+        CardTypes = cardTypes;
+        FieldNames = fields.Select(f => f.Name).ToArray();
+        Fields = fields;
         Css = css;
     }
 }
