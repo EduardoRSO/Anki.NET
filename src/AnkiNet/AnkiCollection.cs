@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
 using System.Runtime.CompilerServices;
 
 [assembly:InternalsVisibleTo("AnkiNet.Tests")]
@@ -17,6 +18,7 @@ public class AnkiCollection
     private readonly Dictionary<long, AnkiDeck> _decks;
     private readonly Dictionary<long, AnkiNote> _notes;
     private readonly Dictionary<long, AnkiCard> _cards;
+    private static readonly Regex ClozeIndexRegex = new("{{\\s*c(?<index>\\d+)::", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
     /// Create a new Anki collection.
@@ -164,8 +166,7 @@ public class AnkiCollection
         var note = new AnkiNote(newNoteId, existingNoteType.Id, fields);
         _notes.Add(newNoteId, note);
 
-        // Create at least one card type
-        foreach (var cardType in existingNoteType.CardTypes)
+        foreach (var cardOrdinal in GetCardOrdinals(existingNoteType, fields))
         {
             var newCardId = IdFactory.Create();
             while (_cards.ContainsKey(newCardId))
@@ -173,7 +174,7 @@ public class AnkiCollection
                 newCardId++;
             }
 
-            var newCard = new AnkiCard(newCardId, note, cardType.Ordinal);
+            var newCard = new AnkiCard(newCardId, note, cardOrdinal);
             _cards.Add(newCardId, newCard);
             _decks[deckId].AddCard(newCard);
         }
@@ -238,8 +239,7 @@ public class AnkiCollection
         );
         _notes.Add(newNoteId, note);
 
-        // Create at least one card type
-        foreach (var cardType in existingNoteType.CardTypes)
+        foreach (var cardOrdinal in GetCardOrdinals(existingNoteType, fields))
         {
             var newCardId = IdFactory.Create();
             while (_cards.ContainsKey(newCardId))
@@ -247,7 +247,7 @@ public class AnkiCollection
                 newCardId++;
             }
 
-            var newCard = new AnkiCard(newCardId, note, cardType.Ordinal);
+            var newCard = new AnkiCard(newCardId, note, cardOrdinal);
             _cards.Add(newCardId, newCard);
             _decks[deckId].AddCard(newCard);
         }
@@ -313,6 +313,41 @@ public class AnkiCollection
             var newCard = new AnkiCard(id, note, ordinal);
             _cards.Add(id, newCard);
             _decks[deckId].AddCard(newCard);
+        }
+    }
+
+    private static IEnumerable<long> GetCardOrdinals(AnkiNoteType noteType, string[] fields)
+    {
+        if (noteType.ModelType == AnkiNoteTypeModelType.Cloze)
+        {
+            return ExtractClozeCardOrdinals(fields);
+        }
+
+        return noteType.CardTypes.Select(cardType => cardType.Ordinal);
+    }
+
+    private static IEnumerable<long> ExtractClozeCardOrdinals(string[] fields)
+    {
+        return fields
+            .SelectMany(ExtractClozeIndices)
+            .Distinct()
+            .OrderBy(index => index)
+            .Select(index => index - 1L);
+    }
+
+    private static IEnumerable<int> ExtractClozeIndices(string fieldValue)
+    {
+        if (string.IsNullOrWhiteSpace(fieldValue))
+        {
+            yield break;
+        }
+
+        foreach (Match match in ClozeIndexRegex.Matches(fieldValue))
+        {
+            if (int.TryParse(match.Groups["index"].Value, out var clozeIndex) && clozeIndex > 0)
+            {
+                yield return clozeIndex;
+            }
         }
     }
 }

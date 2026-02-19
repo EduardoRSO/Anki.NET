@@ -52,6 +52,23 @@ public class WriteAndReadTests
         actualNoteType.Fields[1].Description.Should().Be("The answer");
     }
 
+    [Fact]
+    public async Task WhenWriteThenRead_ClozeModel_PreservesModelType_AndCardOrdinals()
+    {
+        var collection = CreateClozeCollection();
+
+        using var stream = new MemoryStream();
+        await AnkiFileWriter.WriteToStreamAsync(stream, collection);
+
+        var actualCollection = await AnkiFileReader.ReadFromStreamAsync(stream);
+
+        var noteType = actualCollection.NoteTypes.Single();
+        noteType.ModelType.Should().Be(AnkiNoteTypeModelType.Cloze);
+
+        var deck = actualCollection.Decks.Single(d => d.Name == "Cloze Test");
+        deck.Cards.Select(card => card.CardOrdinal).Should().Equal(0, 1, 2);
+    }
+
     private static AnkiCollection CreateCollection()
     {
         var cardTypes = new[]
@@ -128,6 +145,40 @@ public class WriteAndReadTests
             tags: " tag1 tag2 ",
             modifiedDateTime: 1609459200000, // 2021-01-01 00:00:00 UTC
             updateSequenceNumber: 123
+        );
+
+        return collection;
+    }
+
+    private static AnkiCollection CreateClozeCollection()
+    {
+        var cardTypes = new[]
+        {
+            new AnkiCardType("Cloze", 0, "{{cloze:Text}}", "{{cloze:Text}}<br>{{Back Extra}}")
+        };
+
+        var fields = new[]
+        {
+            new AnkiField("Text", 0),
+            new AnkiField("Back Extra", 1)
+        };
+
+        var noteType = new AnkiNoteType(
+            "Cloze",
+            cardTypes,
+            fields,
+            modelType: AnkiNoteTypeModelType.Cloze
+        );
+
+        var collection = new AnkiCollection();
+        var noteTypeId = collection.CreateNoteType(noteType);
+        var deckId = collection.CreateDeck("Cloze Test");
+
+        collection.CreateNote(
+            deckId,
+            noteTypeId,
+            "{{c1::Paris}} is in {{c2::France}} and {{c3::Europe}}",
+            "Extra info"
         );
 
         return collection;

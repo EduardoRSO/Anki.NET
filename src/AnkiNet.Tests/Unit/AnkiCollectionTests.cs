@@ -119,11 +119,35 @@ public class AnkiCollectionTests
 
         card1.Note.NoteTypeId.Should().Be(noteTypeId);
         card1.Note.Fields.Should().Equal("A", "B");
-        card1.NoteCardTypeOrdinal.Should().Be(cardTypeOrdinal1);
+        card1.CardOrdinal.Should().Be(cardTypeOrdinal1);
 
         card2.Note.NoteTypeId.Should().Be(noteTypeId);
         card2.Note.Fields.Should().Equal("A", "B");
-        card2.NoteCardTypeOrdinal.Should().Be(cardTypeOrdinal2);
+        card2.CardOrdinal.Should().Be(cardTypeOrdinal2);
+    }
+
+    [Fact]
+    public void AnkiCollection_AddClozeNote_Generates_OneCard_PerDistinctClozeIndex()
+    {
+        var cardTypes = new[]
+        {
+            new AnkiCardType("Cloze", 0, "{{cloze:Text}}", "{{cloze:Text}}<br>{{Back Extra}}")
+        };
+        var noteType = new AnkiNoteType(
+            "Cloze",
+            cardTypes,
+            new[] { "Text", "Back Extra" },
+            modelType: AnkiNoteTypeModelType.Cloze
+        );
+
+        var collection = new AnkiCollection();
+        var noteTypeId = collection.CreateNoteType(noteType);
+
+        var defaultDeck = collection.DefaultDeck;
+        collection.CreateNote(defaultDeck.Id, noteTypeId, "{{c2::world}} {{c1::hello}} {{c2::again}}", "extra");
+
+        defaultDeck.Cards.Should().HaveCount(2);
+        defaultDeck.Cards.Select(card => card.CardOrdinal).Should().Equal(0, 1);
     }
 
     [Fact]

@@ -49,25 +49,25 @@ internal sealed class InternalConverter
                     ModificationTime = 0,
                     Css = nt.Css ?? string.Empty,
                     DefaultDeckId = null,
-                    ModelType = 0,
+                    ModelType = (int)nt.ModelType,
                     UpdateSequenceNumber = 0,
                     LegacyVersionNumber = null,
                     LatexPost = "\\end{ document }",
                     LatexPre = "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
                     LatexSvg = false,
-                    BrowserSortField = 0,
+                    BrowserSortField = nt.BrowserSortField,
                     LastAddedNoteTags = null,
                     CardTemplates = nt.CardTypes.Select(ct => new JsonCardTemplate
                     {
                         TemplateName = ct.Name,
                         TemplateOrdinal = ct.Ordinal,
-                        DeckOverrideId = null,
+                        DeckOverrideId = ct.DeckOverrideId,
                         AnswerFormat = ct.AnswerFormat,
-                        BrowserAnswerFormat = string.Empty,
+                        BrowserAnswerFormat = ct.BrowserAnswerFormat,
                         QuestionFormat = ct.QuestionFormat,
-                        BrowserQuestionFormat = string.Empty,
-                        BFont = string.Empty,
-                        BSize = 0
+                        BrowserQuestionFormat = ct.BrowserQuestionFormat,
+                        BFont = ct.BrowserFont,
+                        BSize = ct.BrowserSize
                     }).ToArray(),
                     Fields = nt.Fields.Select(field => new JsonField
                     {
@@ -80,12 +80,7 @@ internal sealed class InternalConverter
                         Description = field.Description ?? string.Empty,
                         Media = null
                     }).ToArray(),
-                    RequiredFields = new object[]
-                    {
-                        0,
-                        "any",
-                        new object[] {0}
-                    }
+                    RequiredFields = BuildRequiredFields(nt)
                 }
             ),
             collection.Decks.ToDictionary(
@@ -183,7 +178,7 @@ internal sealed class InternalConverter
             c.Id,
             c.Note.Id,
             deckIdByCardId[c.Id],
-            c.NoteCardTypeOrdinal,
+            c.CardOrdinal,
             0,
             0,
             CardLearningType.New,
@@ -218,7 +213,12 @@ internal sealed class InternalConverter
                     ct.TemplateName,
                     ct.TemplateOrdinal,
                     ct.QuestionFormat,
-                    ct.AnswerFormat
+                    ct.AnswerFormat,
+                    ct.DeckOverrideId,
+                    ct.BrowserQuestionFormat,
+                    ct.BrowserAnswerFormat,
+                    ct.BFont,
+                    ct.BSize
                 );
             }).ToArray();
 
@@ -235,7 +235,15 @@ internal sealed class InternalConverter
                 );
             }).ToArray();
 
-            var noteType = new AnkiNoteType(model.Id, model.Name, cardTypes, ankiFields, model.Css);
+            var noteType = new AnkiNoteType(
+                model.Id,
+                model.Name,
+                cardTypes,
+                ankiFields,
+                model.Css,
+                model.ModelType == (int)AnkiNoteTypeModelType.Cloze ? AnkiNoteTypeModelType.Cloze : AnkiNoteTypeModelType.Standard,
+                model.BrowserSortField
+            );
             resultCollection.AddNoteType(noteType);
         }
 
@@ -277,5 +285,17 @@ internal sealed class InternalConverter
         // Ignore RevLogs and Graves
 
         return resultCollection;
+    }
+
+    private static object[] BuildRequiredFields(AnkiNoteType noteType)
+    {
+        if (noteType.ModelType == AnkiNoteTypeModelType.Cloze)
+        {
+            return Array.Empty<object>();
+        }
+
+        return noteType.CardTypes
+            .Select(cardType => (object)new object[] { cardType.Ordinal, "any", new object[] { noteType.BrowserSortField } })
+            .ToArray();
     }
 }

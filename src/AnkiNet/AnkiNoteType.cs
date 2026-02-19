@@ -32,6 +32,16 @@ public record struct AnkiNoteType
     public string? Css { get; }
 
     /// <summary>
+    /// Model type (standard or cloze).
+    /// </summary>
+    public AnkiNoteTypeModelType ModelType { get; }
+
+    /// <summary>
+    /// Field ordinal used for browser sorting.
+    /// </summary>
+    public int BrowserSortField { get; }
+
+    /// <summary>
     /// Field definitions including name, ordinal, font, size, and other properties.
     /// </summary>
     public AnkiField[] Fields { get; }
@@ -43,8 +53,14 @@ public record struct AnkiNoteType
     /// <param name="cardTypes">Card types (templates) of the note type.</param>
     /// <param name="fieldNames">Field names of the note type, used in the <see cref="AnkiCardType"/> templates.</param>
     /// <param name="css">CSS to apply on the <see cref="AnkiCardType"/> templates</param>
-    public AnkiNoteType(string name, AnkiCardType[] cardTypes, string[] fieldNames, string? css = null) 
-        : this(-1, name, cardTypes, fieldNames, css)
+    public AnkiNoteType(
+        string name,
+        AnkiCardType[] cardTypes,
+        string[] fieldNames,
+        string? css = null,
+        AnkiNoteTypeModelType modelType = AnkiNoteTypeModelType.Standard,
+        int browserSortField = 0)
+        : this(-1, name, cardTypes, fieldNames, css, modelType, browserSortField)
     {
     }
 
@@ -55,12 +71,25 @@ public record struct AnkiNoteType
     /// <param name="cardTypes">Card types (templates) of the note type.</param>
     /// <param name="fields">Field definitions including properties.</param>
     /// <param name="css">CSS to apply on the <see cref="AnkiCardType"/> templates</param>
-    public AnkiNoteType(string name, AnkiCardType[] cardTypes, AnkiField[] fields, string? css = null) 
-        : this(-1, name, cardTypes, fields, css)
+    public AnkiNoteType(
+        string name,
+        AnkiCardType[] cardTypes,
+        AnkiField[] fields,
+        string? css = null,
+        AnkiNoteTypeModelType modelType = AnkiNoteTypeModelType.Standard,
+        int browserSortField = 0)
+        : this(-1, name, cardTypes, fields, css, modelType, browserSortField)
     {
     }
 
-    internal AnkiNoteType(long id, string name, AnkiCardType[] cardTypes, string[] fieldNames, string? css)
+    internal AnkiNoteType(
+        long id,
+        string name,
+        AnkiCardType[] cardTypes,
+        string[] fieldNames,
+        string? css,
+        AnkiNoteTypeModelType modelType = AnkiNoteTypeModelType.Standard,
+        int browserSortField = 0)
     {
         if (cardTypes.Length < 1)
         {
@@ -72,12 +101,21 @@ public record struct AnkiNoteType
         CardTypes = cardTypes;
         FieldNames = fieldNames;
         Css = css;
+        ModelType = modelType;
+        BrowserSortField = browserSortField;
         
         // Create default AnkiField array from field names
         Fields = fieldNames.Select((name, index) => new AnkiField(name, index)).ToArray();
     }
 
-    internal AnkiNoteType(long id, string name, AnkiCardType[] cardTypes, AnkiField[] fields, string? css)
+    internal AnkiNoteType(
+        long id,
+        string name,
+        AnkiCardType[] cardTypes,
+        AnkiField[] fields,
+        string? css,
+        AnkiNoteTypeModelType modelType = AnkiNoteTypeModelType.Standard,
+        int browserSortField = 0)
     {
         if (cardTypes.Length < 1)
         {
@@ -90,5 +128,7 @@ public record struct AnkiNoteType
         FieldNames = fields.Select(f => f.Name).ToArray();
         Fields = fields;
         Css = css;
+        ModelType = modelType;
+        BrowserSortField = browserSortField;
     }
 }

@@ -12,5 +12,10 @@ public record struct AnkiCardType(
     string Name,
     long Ordinal,
     string QuestionFormat,
-    string AnswerFormat
+    string AnswerFormat,
+    long? DeckOverrideId = null,
+    string BrowserQuestionFormat = "",
+    string BrowserAnswerFormat = "",
+    string BrowserFont = "",
+    int BrowserSize = 0
 );
