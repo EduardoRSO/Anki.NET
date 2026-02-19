@@ -323,7 +323,46 @@ public class AnkiCollection
             return ExtractClozeCardOrdinals(fields);
         }
 
-        return noteType.CardTypes.Select(cardType => cardType.Ordinal);
+        return GetStandardCardOrdinals(noteType, fields);
+    }
+
+    private static IEnumerable<long> GetStandardCardOrdinals(AnkiNoteType noteType, string[] fields)
+    {
+        if (noteType.RequiredFieldRules.Length == 0)
+        {
+            return noteType.CardTypes.Select(cardType => cardType.Ordinal);
+        }
+
+        var rulesByCardOrdinal = noteType.RequiredFieldRules.ToDictionary(rule => rule.CardOrdinal, rule => rule);
+
+        return noteType.CardTypes
+            .Select(cardType => cardType.Ordinal)
+            .Where(cardOrdinal => ShouldGenerateFromRule(rulesByCardOrdinal, cardOrdinal, fields));
+    }
+
+    private static bool ShouldGenerateFromRule(IReadOnlyDictionary<long, AnkiRequiredFieldRule> rulesByCardOrdinal, long cardOrdinal, string[] fields)
+    {
+        if (!rulesByCardOrdinal.TryGetValue(cardOrdinal, out var rule))
+        {
+            return true;
+        }
+
+        return rule.Condition switch
+        {
+            AnkiRequiredFieldCondition.None => false,
+            AnkiRequiredFieldCondition.All => rule.FieldOrdinals.All(fieldOrdinal => IsFieldFilled(fields, fieldOrdinal)),
+            _ => rule.FieldOrdinals.Any(fieldOrdinal => IsFieldFilled(fields, fieldOrdinal))
+        };
+    }
+
+    private static bool IsFieldFilled(string[] fields, int fieldOrdinal)
+    {
+        if (fieldOrdinal < 0 || fieldOrdinal >= fields.Length)
+        {
+            return false;
+        }
+
+        return !string.IsNullOrWhiteSpace(fields[fieldOrdinal]);
     }
 
     private static IEnumerable<long> ExtractClozeCardOrdinals(string[] fields)

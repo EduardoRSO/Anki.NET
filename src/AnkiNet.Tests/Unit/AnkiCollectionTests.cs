@@ -151,6 +151,38 @@ public class AnkiCollectionTests
     }
 
     [Fact]
+    public void AnkiCollection_AddStandardNote_UsesRequiredFieldRules_ForCardGeneration()
+    {
+        var cardTypes = new[]
+        {
+            new AnkiCardType("Card A", 0, "{{Front}}", "{{Back}}"),
+            new AnkiCardType("Card B", 1, "{{Hint}}", "{{Hint}}")
+        };
+
+        var rules = new[]
+        {
+            new AnkiRequiredFieldRule(0, AnkiRequiredFieldCondition.Any, new[] { 0 }),
+            new AnkiRequiredFieldRule(1, AnkiRequiredFieldCondition.All, new[] { 1, 2 })
+        };
+
+        var noteType = new AnkiNoteType(
+            "Rule-Based",
+            cardTypes,
+            new[] { "Front", "Back", "Hint" },
+            requiredFieldRules: rules
+        );
+
+        var collection = new AnkiCollection();
+        var noteTypeId = collection.CreateNoteType(noteType);
+
+        var defaultDeck = collection.DefaultDeck;
+        collection.CreateNote(defaultDeck.Id, noteTypeId, "hello", "", "");
+
+        defaultDeck.Cards.Should().HaveCount(1);
+        defaultDeck.Cards[0].CardOrdinal.Should().Be(0);
+    }
+
+    [Fact]
     public void CheckAllFeatures()
     {
         // Card types

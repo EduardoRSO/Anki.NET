@@ -47,6 +47,11 @@ public record struct AnkiNoteType
     public AnkiField[] Fields { get; }
 
     /// <summary>
+    /// Optional required-field rules for standard card generation.
+    /// </summary>
+    public AnkiRequiredFieldRule[] RequiredFieldRules { get; }
+
+    /// <summary>
     /// Create a new note type, with undefined Id, to pass to <see cref="AnkiCollection.CreateNoteType(AnkiNoteType)"/>.
     /// </summary>
     /// <param name="name">Name of the note type.</param>
@@ -59,8 +64,9 @@ public record struct AnkiNoteType
         string[] fieldNames,
         string? css = null,
         AnkiNoteTypeModelType modelType = AnkiNoteTypeModelType.Standard,
-        int browserSortField = 0)
-        : this(-1, name, cardTypes, fieldNames, css, modelType, browserSortField)
+        int browserSortField = 0,
+        AnkiRequiredFieldRule[]? requiredFieldRules = null)
+        : this(-1, name, cardTypes, fieldNames, css, modelType, browserSortField, requiredFieldRules)
     {
     }
 
@@ -77,8 +83,9 @@ public record struct AnkiNoteType
         AnkiField[] fields,
         string? css = null,
         AnkiNoteTypeModelType modelType = AnkiNoteTypeModelType.Standard,
-        int browserSortField = 0)
-        : this(-1, name, cardTypes, fields, css, modelType, browserSortField)
+        int browserSortField = 0,
+        AnkiRequiredFieldRule[]? requiredFieldRules = null)
+        : this(-1, name, cardTypes, fields, css, modelType, browserSortField, requiredFieldRules)
     {
     }
 
@@ -89,7 +96,8 @@ public record struct AnkiNoteType
         string[] fieldNames,
         string? css,
         AnkiNoteTypeModelType modelType = AnkiNoteTypeModelType.Standard,
-        int browserSortField = 0)
+        int browserSortField = 0,
+        AnkiRequiredFieldRule[]? requiredFieldRules = null)
     {
         if (cardTypes.Length < 1)
         {
@@ -103,6 +111,7 @@ public record struct AnkiNoteType
         Css = css;
         ModelType = modelType;
         BrowserSortField = browserSortField;
+        RequiredFieldRules = requiredFieldRules ?? Array.Empty<AnkiRequiredFieldRule>();
         
         // Create default AnkiField array from field names
         Fields = fieldNames.Select((name, index) => new AnkiField(name, index)).ToArray();
@@ -115,7 +124,8 @@ public record struct AnkiNoteType
         AnkiField[] fields,
         string? css,
         AnkiNoteTypeModelType modelType = AnkiNoteTypeModelType.Standard,
-        int browserSortField = 0)
+        int browserSortField = 0,
+        AnkiRequiredFieldRule[]? requiredFieldRules = null)
     {
         if (cardTypes.Length < 1)
         {
@@ -130,5 +140,6 @@ public record struct AnkiNoteType
         Css = css;
         ModelType = modelType;
         BrowserSortField = browserSortField;
+        RequiredFieldRules = requiredFieldRules ?? Array.Empty<AnkiRequiredFieldRule>();
     }
 }

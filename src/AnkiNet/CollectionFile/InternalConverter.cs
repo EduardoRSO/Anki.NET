@@ -1,5 +1,6 @@
 ﻿using AnkiNet.CollectionFile.Model;
 using AnkiNet.CollectionFile.Model.Json;
+using System.Text.Json;
 
 namespace AnkiNet.CollectionFile;
 
@@ -242,7 +243,8 @@ internal sealed class InternalConverter
                 ankiFields,
                 model.Css,
                 model.ModelType == (int)AnkiNoteTypeModelType.Cloze ? AnkiNoteTypeModelType.Cloze : AnkiNoteTypeModelType.Standard,
-                model.BrowserSortField
+                model.BrowserSortField,
+                ParseRequiredFieldRules(model.RequiredFields)
             );
             resultCollection.AddNoteType(noteType);
         }
@@ -294,8 +296,183 @@ internal sealed class InternalConverter
             return Array.Empty<object>();
         }
 
-        return noteType.CardTypes
-            .Select(cardType => (object)new object[] { cardType.Ordinal, "any", new object[] { noteType.BrowserSortField } })
+        return noteType.RequiredFieldRules
+            .Select(ToRequiredFieldObject)
+            .Cast<object>()
             .ToArray();
+    }
+
+    private static object[] ToRequiredFieldObject(AnkiRequiredFieldRule rule)
+    {
+        var condition = rule.Condition switch
+        {
+            AnkiRequiredFieldCondition.None => "none",
+            AnkiRequiredFieldCondition.All => "all",
+            _ => "any"
+        };
+
+        return new object[]
+        {
+            rule.CardOrdinal,
+            condition,
+            rule.FieldOrdinals.Cast<object>().ToArray()
+        };
+    }
+
+    private static AnkiRequiredFieldRule[] ParseRequiredFieldRules(object[]? requiredFields)
+    {
+        if (requiredFields is null || requiredFields.Length == 0)
+        {
+            return Array.Empty<AnkiRequiredFieldRule>();
+        }
+
+        var result = new List<AnkiRequiredFieldRule>();
+        foreach (var entry in requiredFields)
+        {
+            if (!TryParseRequiredRule(entry, out var rule))
+            {
+                continue;
+            }
+
+            result.Add(rule);
+        }
+
+        return result.ToArray();
+    }
+
+    private static bool TryParseRequiredRule(object entry, out AnkiRequiredFieldRule rule)
+    {
+        rule = default;
+
+        if (!TryGetArrayElements(entry, out var elements) || elements.Count < 3)
+        {
+            return false;
+        }
+
+        if (!TryConvertToLong(elements[0], out var cardOrdinal))
+        {
+            return false;
+        }
+
+        if (!TryConvertToString(elements[1], out var conditionText))
+        {
+            return false;
+        }
+
+        if (!TryGetArrayElements(elements[2], out var fieldElements))
+        {
+            return false;
+        }
+
+        var fieldOrdinals = new List<int>();
+        foreach (var fieldElement in fieldElements)
+        {
+            if (TryConvertToInt(fieldElement, out var fieldOrdinal))
+            {
+                fieldOrdinals.Add(fieldOrdinal);
+            }
+        }
+
+        var condition = ParseCondition(conditionText);
+        rule = new AnkiRequiredFieldRule(cardOrdinal, condition, fieldOrdinals.ToArray());
+
+        return true;
+    }
+
+    private static AnkiRequiredFieldCondition ParseCondition(string conditionText)
+    {
+        if (conditionText.Equals("none", StringComparison.OrdinalIgnoreCase))
+        {
+            return AnkiRequiredFieldCondition.None;
+        }
+
+        if (conditionText.Equals("all", StringComparison.OrdinalIgnoreCase))
+        {
+            return AnkiRequiredFieldCondition.All;
+        }
+
+        return AnkiRequiredFieldCondition.Any;
+    }
+
+    private static bool TryGetArrayElements(object value, out IReadOnlyList<object> elements)
+    {
+        if (value is object[] objectArray)
+        {
+            elements = objectArray;
+            return true;
+        }
+
+        if (value is JsonElement jsonElement && jsonElement.ValueKind == JsonValueKind.Array)
+        {
+            elements = jsonElement.EnumerateArray().Select(item => (object)item).ToArray();
+            return true;
+        }
+
+        elements = Array.Empty<object>();
+        return false;
+    }
+
+    private static bool TryConvertToLong(object value, out long result)
+    {
+        if (value is long longValue)
+        {
+            result = longValue;
+            return true;
+        }
+
+        if (value is int intValue)
+        {
+            result = intValue;
+            return true;
+        }
+
+        if (value is JsonElement jsonElement && jsonElement.ValueKind == JsonValueKind.Number)
+        {
+            return jsonElement.TryGetInt64(out result);
+        }
+
+        result = 0;
+        return false;
+    }
+
+    private static bool TryConvertToInt(object value, out int result)
+    {
+        if (value is int intValue)
+        {
+            result = intValue;
+            return true;
+        }
+
+        if (value is long longValue)
+        {
+            result = checked((int)longValue);
+            return true;
+        }
+
+        if (value is JsonElement jsonElement && jsonElement.ValueKind == JsonValueKind.Number)
+        {
+            return jsonElement.TryGetInt32(out result);
+        }
+
+        result = 0;
+        return false;
+    }
+
+    private static bool TryConvertToString(object value, out string result)
+    {
+        if (value is string stringValue)
+        {
+            result = stringValue;
+            return true;
+        }
+
+        if (value is JsonElement jsonElement && jsonElement.ValueKind == JsonValueKind.String)
+        {
+            result = jsonElement.GetString() ?? string.Empty;
+            return true;
+        }
+
+        result = string.Empty;
+        return false;
     }
 }

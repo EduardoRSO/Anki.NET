@@ -69,6 +69,22 @@ public class WriteAndReadTests
         deck.Cards.Select(card => card.CardOrdinal).Should().Equal(0, 1, 2);
     }
 
+    [Fact]
+    public async Task WhenWriteThenRead_StandardModel_PreservesRequiredFieldRules()
+    {
+        var collection = CreateRuleBasedStandardCollection();
+
+        using var stream = new MemoryStream();
+        await AnkiFileWriter.WriteToStreamAsync(stream, collection);
+
+        var actualCollection = await AnkiFileReader.ReadFromStreamAsync(stream);
+
+        var noteType = actualCollection.NoteTypes.Single();
+        noteType.RequiredFieldRules.Should().HaveCount(2);
+        noteType.RequiredFieldRules.Should().Contain(r => r.CardOrdinal == 0 && r.Condition == AnkiRequiredFieldCondition.Any && r.FieldOrdinals.SequenceEqual(new[] { 0 }));
+        noteType.RequiredFieldRules.Should().Contain(r => r.CardOrdinal == 1 && r.Condition == AnkiRequiredFieldCondition.All && r.FieldOrdinals.SequenceEqual(new[] { 1, 2 }));
+    }
+
     private static AnkiCollection CreateCollection()
     {
         var cardTypes = new[]
@@ -180,6 +196,37 @@ public class WriteAndReadTests
             "{{c1::Paris}} is in {{c2::France}} and {{c3::Europe}}",
             "Extra info"
         );
+
+        return collection;
+    }
+
+    private static AnkiCollection CreateRuleBasedStandardCollection()
+    {
+        var cardTypes = new[]
+        {
+            new AnkiCardType("Card A", 0, "{{Front}}", "{{Back}}"),
+            new AnkiCardType("Card B", 1, "{{Hint}}", "{{Hint}}")
+        };
+
+        var rules = new[]
+        {
+            new AnkiRequiredFieldRule(0, AnkiRequiredFieldCondition.Any, new[] { 0 }),
+            new AnkiRequiredFieldRule(1, AnkiRequiredFieldCondition.All, new[] { 1, 2 })
+        };
+
+        var noteType = new AnkiNoteType(
+            "Rule-Based",
+            cardTypes,
+            new[] { "Front", "Back", "Hint" },
+            modelType: AnkiNoteTypeModelType.Standard,
+            requiredFieldRules: rules
+        );
+
+        var collection = new AnkiCollection();
+        var noteTypeId = collection.CreateNoteType(noteType);
+        var deckId = collection.CreateDeck("Rule Test");
+
+        collection.CreateNote(deckId, noteTypeId, "front", "back", "hint");
 
         return collection;
     }
