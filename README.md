@@ -5,6 +5,13 @@
 
 Create and export Anki collections, decks, notes and cards from your C# applications.
 
+## Current API at a Glance
+
+- Create one or more note types (`AnkiNoteType`) and choose model type (`Standard` or `Cloze`).
+- Add notes with `CreateNote()` (simple) or `CreateNoteWithMetadata()` (full metadata control).
+- For standard models, card ordinals come from template ordinals.
+- For cloze models, card ordinals come from cloze indices in content (`{{c1::...}}` => `CardOrdinal = 0`).
+
 ```csharp
 var noteType = new AnkiNoteType(
     name: "Basic",
@@ -67,6 +74,36 @@ var collection = new AnkiCollection();
 var noteTypeId = collection.CreateNoteType(noteType);
 ```
 
+### Model Types
+
+The library supports both model types:
+
+- `AnkiNoteTypeModelType.Standard` (default): cards are generated from `AnkiCardType` templates.
+- `AnkiNoteTypeModelType.Cloze`: cards are generated from distinct cloze indexes found in note fields.
+
+```csharp
+var standardNoteType = new AnkiNoteType(
+    name: "Basic",
+    cardTypes: new[]
+    {
+        new AnkiCardType("Forward", 0, "{{Front}}", "{{Front}}<hr id=\"answer\">{{Back}}"),
+        new AnkiCardType("Backward", 1, "{{Back}}", "{{Back}}<hr id=\"answer\">{{Front}}")
+    },
+    fieldNames: new[] { "Front", "Back" },
+    modelType: AnkiNoteTypeModelType.Standard
+);
+
+var clozeNoteType = new AnkiNoteType(
+    name: "Cloze",
+    cardTypes: new[]
+    {
+        new AnkiCardType("Cloze", 0, "{{cloze:Text}}", "{{cloze:Text}}<br>{{Back Extra}}")
+    },
+    fieldNames: new[] { "Text", "Back Extra" },
+    modelType: AnkiNoteTypeModelType.Cloze
+);
+```
+
 ### AnkiDeck
 
 ``` csharp
@@ -86,6 +123,29 @@ collection.CreateNote(deckId, notetypeId, "Hello", "Bonjour", "");
 collection.CreateNote(deckId, noteTypeId, "House", "Maison", "Starts with \"M\"");
 ```
 
+#### Creating Cloze Notes
+
+```csharp
+var clozeTypeId = collection.CreateNoteType(clozeNoteType);
+var deckId = collection.CreateDeck("Geography");
+
+collection.CreateNote(
+    deckId,
+    clozeTypeId,
+    "{{c1::Paris}} is in {{c2::France}} and {{c3::Europe}}",
+    "Optional back-extra text"
+);
+
+// Generates 3 cards with CardOrdinal values: 0, 1, 2
+```
+
+#### Card Ordinal Semantics
+
+- Use `AnkiCard.CardOrdinal` as the source of truth for persisted `cards.ord`.
+- `NoteCardTypeOrdinal` is kept as a backward-compatible alias.
+- Standard model: `CardOrdinal == template ordinal`.
+- Cloze model: `CardOrdinal == cloze index - 1`.
+
 #### Creating Notes with Metadata
 
 You can now create notes with full control over metadata (Guid, tags, timestamps):
@@ -99,6 +159,24 @@ collection.CreateNoteWithMetadata(
     tags: " vocabulary french ",
     modifiedDateTime: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
     updateSequenceNumber: 1
+);
+```
+
+#### Optional Template Metadata
+
+`AnkiCardType` can also carry optional metadata used by Anki model JSON:
+
+```csharp
+var cardType = new AnkiCardType(
+    Name: "Forward",
+    Ordinal: 0,
+    QuestionFormat: "{{Front}}",
+    AnswerFormat: "{{Back}}",
+    DeckOverrideId: null,
+    BrowserQuestionFormat: "",
+    BrowserAnswerFormat: "",
+    BrowserFont: "Arial",
+    BrowserSize: 12
 );
 ```
 
