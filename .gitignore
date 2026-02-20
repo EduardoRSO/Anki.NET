@@ -258,6 +258,9 @@ _Pvt_Extensions
 .paket/paket.exe
 paket-files/
 
+# Local developer helper scripts
+build-local-nuget.ps1
+
 # FAKE - F# Make
 .fake/
 
@@ -283,3 +286,4 @@ Readme/Anki-icon.svg.png
 
 # Mac OS
 .DS_Store
+a
