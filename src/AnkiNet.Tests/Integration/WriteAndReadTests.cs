@@ -85,6 +85,38 @@ public class WriteAndReadTests
         noteType.RequiredFieldRules.Should().Contain(r => r.CardOrdinal == 1 && r.Condition == AnkiRequiredFieldCondition.All && r.FieldOrdinals.SequenceEqual(new[] { 1, 2 }));
     }
 
+    [Fact]
+    public async Task WhenWriteThenRead_WithMediaFiles_ThenReaderStillLoadsCollection()
+    {
+        var collection = CreateCollection();
+        var tempMediaPath = Path.Combine(Path.GetTempPath(), $"anki-net-roundtrip-media-{Guid.NewGuid():N}.png");
+        var expectedMediaBytes = new byte[] { 1, 2, 3 };
+
+        await File.WriteAllBytesAsync(tempMediaPath, expectedMediaBytes);
+
+        try
+        {
+            collection.AddMediaFile(tempMediaPath, "roundtrip.png");
+
+            using var stream = new MemoryStream();
+            await AnkiFileWriter.WriteToStreamAsync(stream, collection);
+
+            var actualCollection = await AnkiFileReader.ReadFromStreamAsync(stream);
+
+            actualCollection.Should().BeEquivalentTo(collection, options => options.Excluding(c => c.EmbeddedMediaFiles));
+            actualCollection.EmbeddedMediaFiles.Should().ContainSingle();
+            actualCollection.EmbeddedMediaFiles[0].Name.Should().Be("roundtrip.png");
+            actualCollection.EmbeddedMediaFiles[0].Content.Should().Equal(expectedMediaBytes);
+        }
+        finally
+        {
+            if (File.Exists(tempMediaPath))
+            {
+                File.Delete(tempMediaPath);
+            }
+        }
+    }
+
     private static AnkiCollection CreateCollection()
     {
         var cardTypes = new[]

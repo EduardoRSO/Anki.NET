@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+
+- **APKG Media Embedding**: Export media files inside generated `.apkg` archives
+  - `AnkiCollection.AddMediaFile(sourceFilePath, ankiFileName?)` to register media assets
+  - Writer now packages registered files and generates Anki `media` manifest automatically
+  - Export fails fast for missing media files and duplicate media names
+
+- **APKG Media Reading**: Read embedded media files from `.apkg` archives
+  - `AnkiCollection.EmbeddedMediaFiles` exposes media name and binary content after `AnkiFileReader.ReadFromFileAsync(...)`
+  - Reader now parses `media` manifest entries and loads associated archive files
+
 - **Note Metadata Properties**: Expose previously hardcoded note metadata through public API
   - `AnkiNote.Guid`: Global unique identifier for notes (12-char alphanumeric string)
   - `AnkiNote.Tags`: Space-separated tags for note organization (e.g., " tag1 tag2 ")
@@ -26,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `AnkiField.IsSticky`: Whether field retains last value when adding new notes
   - `AnkiField.Description`: Optional field description/notes
 
-- **Enhanced Note Type API**: 
+- **Enhanced Note Type API**:
   - `AnkiNoteType.Fields`: Array of `AnkiField` definitions with full property information
   - New constructor overload: `AnkiNoteType(string name, AnkiCardType[] cardTypes, AnkiField[] fields, string? css)`
   - Automatic field definition population from field names for backward compatibility
@@ -37,15 +47,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Preserves user-provided values (no auto-generation)
 
 ### Changed
+
 - `AnkiNoteType` constructor now accepts `AnkiField[]` for custom field properties
 - `InternalConverter` now preserves Guid and timestamp metadata instead of auto-generating
 - Field properties are populated from database JSON during collection reading
 
 ### Fixed
+
 - Field properties are now properly read from database and available in public API
 - Note metadata (Guid, tags, timestamps) is now round-trip safe during write/read cycles
 
 ## Fixed Issues
+
 - Users can now customize and preserve note metadata within collections
 - Field formatting properties are no longer hardcoded to defaults
 - Sync tracking metadata is properly exposed for integration scenarios

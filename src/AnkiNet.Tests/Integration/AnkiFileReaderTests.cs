@@ -103,4 +103,43 @@ public class AnkiFileReaderTests
         card.Note.Fields.Should().Equal("Please update to the latest Anki version, then import the .colpkg/.apkg file again.", "");
         */
     }
+
+    [Fact]
+    public async Task WhenReadApkgWithEmbeddedImage_ThenMediaIsAvailableWithBytes()
+    {
+        var collection = new AnkiCollection();
+        var noteType = new AnkiNoteType(
+            "Basic",
+            new[] { new AnkiCardType("Card 1", 0, "{{Front}}", "{{Back}}") },
+            new[] { "Front", "Back" });
+
+        var noteTypeId = collection.CreateNoteType(noteType);
+        var deckId = collection.CreateDeck("Media Reader Test");
+        collection.CreateNote(deckId, noteTypeId, "<img src=\"logo.png\"/>", "answer");
+
+        var tempImagePath = Path.Combine(Path.GetTempPath(), $"anki-net-reader-{Guid.NewGuid():N}.png");
+        var expectedContent = new byte[] { 137, 80, 78, 71, 1, 2, 3, 4 };
+        await File.WriteAllBytesAsync(tempImagePath, expectedContent);
+
+        try
+        {
+            collection.AddMediaFile(tempImagePath, "logo.png");
+
+            using var stream = new MemoryStream();
+            await AnkiFileWriter.WriteToStreamAsync(stream, collection);
+
+            var readCollection = await AnkiFileReader.ReadFromStreamAsync(stream);
+
+            readCollection.EmbeddedMediaFiles.Should().ContainSingle();
+            readCollection.EmbeddedMediaFiles[0].Name.Should().Be("logo.png");
+            readCollection.EmbeddedMediaFiles[0].Content.Should().Equal(expectedContent);
+        }
+        finally
+        {
+            if (File.Exists(tempImagePath))
+            {
+                File.Delete(tempImagePath);
+            }
+        }
+    }
 }

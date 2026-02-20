@@ -18,6 +18,8 @@ public class AnkiCollection
     private readonly Dictionary<long, AnkiDeck> _decks;
     private readonly Dictionary<long, AnkiNote> _notes;
     private readonly Dictionary<long, AnkiCard> _cards;
+    private readonly List<(string SourceFilePath, string AnkiFileName)> _mediaFiles;
+    private readonly List<AnkiMediaFile> _embeddedMediaFiles;
     private static readonly Regex ClozeIndexRegex = new("{{\\s*c(?<index>\\d+)::", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
@@ -32,6 +34,8 @@ public class AnkiCollection
         };
         _notes = new Dictionary<long, AnkiNote>();
         _cards = new Dictionary<long, AnkiCard>();
+        _mediaFiles = new List<(string SourceFilePath, string AnkiFileName)>();
+        _embeddedMediaFiles = new List<AnkiMediaFile>();
     }
 
     /// <summary>
@@ -48,6 +52,42 @@ public class AnkiCollection
     /// Get the default deck (with id 1) of the collection.
     /// </summary>
     public AnkiDeck DefaultDeck => _decks[DefaultDeckId];
+
+    /// <summary>
+    /// Adds a media file to include in the exported .apkg package.
+    /// </summary>
+    /// <param name="sourceFilePath">Path to the media file to embed.</param>
+    /// <param name="ankiFileName">Optional target file name used by Anki references. If null or empty, the source file name is used.</param>
+    public void AddMediaFile(string sourceFilePath, string? ankiFileName = null)
+    {
+        if (string.IsNullOrWhiteSpace(sourceFilePath))
+        {
+            throw new ArgumentException("Media source file path cannot be null or empty", nameof(sourceFilePath));
+        }
+
+        var resolvedAnkiFileName = string.IsNullOrWhiteSpace(ankiFileName)
+            ? Path.GetFileName(sourceFilePath)
+            : ankiFileName;
+
+        if (string.IsNullOrWhiteSpace(resolvedAnkiFileName))
+        {
+            throw new ArgumentException("Media file name cannot be null or empty", nameof(ankiFileName));
+        }
+
+        _mediaFiles.Add((sourceFilePath, resolvedAnkiFileName));
+    }
+
+    internal IReadOnlyList<(string SourceFilePath, string AnkiFileName)> MediaFiles => _mediaFiles;
+
+    /// <summary>
+    /// Embedded media files read from a .apkg file.
+    /// </summary>
+    public AnkiMediaFile[] EmbeddedMediaFiles => _embeddedMediaFiles.ToArray();
+
+    internal void AddEmbeddedMediaFile(string name, byte[] content)
+    {
+        _embeddedMediaFiles.Add(new AnkiMediaFile(name, content));
+    }
 
     /// <summary>
     /// Gets the deck associated to the given deck id.

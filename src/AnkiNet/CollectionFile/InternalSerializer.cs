@@ -1,4 +1,5 @@
 ﻿using System.IO.Compression;
+using System.Text.Json;
 using AnkiNet.CollectionFile.Database;
 using AnkiNet.CollectionFile.Mapper;
 using ZstdSharp;
@@ -20,16 +21,17 @@ internal sealed class CollectionFileHandler
 
     public async Task<AnkiCollection> ReadCollectionFile(Stream stream)
     {
-        var dbFile = GetDbFile(stream);
+        using var zipArchive = new ZipArchive(stream, ZipArchiveMode.Read, true);
+        var dbFile = GetDbFile(zipArchive);
         var db = await _dbReader.ReadDbAsync(dbFile);
         var collection = _dbMapper.ConvertDbToModels(db);
-        return _converter.ConvertCollectionToAnkiCollection(collection);
+        var ankiCollection = _converter.ConvertCollectionToAnkiCollection(collection);
+        await ReadMediaFiles(zipArchive, ankiCollection);
+        return ankiCollection;
     }
 
-    private static string GetDbFile(Stream stream)
+    private static string GetDbFile(ZipArchive zipArchive)
     {
-        using var zipArchive = new ZipArchive(stream);
-
         var entryNames = zipArchive.Entries.Select(e => e.Name);
         if (entryNames.Contains("collection.anki21b"))
         {
@@ -63,6 +65,48 @@ internal sealed class CollectionFileHandler
         var tempFile = Path.GetTempFileName();
         databaseEntry.ExtractToFile(tempFile, true);
         return tempFile;
+    }
+
+    private static async Task ReadMediaFiles(ZipArchive zipArchive, AnkiCollection collection)
+    {
+        var mediaEntry = zipArchive.GetEntry("media");
+        if (mediaEntry == null)
+        {
+            return;
+        }
+
+        string mediaJson;
+        using (var stream = mediaEntry.Open())
+        using (var reader = new StreamReader(stream))
+        {
+            mediaJson = await reader.ReadToEndAsync();
+        }
+
+        if (string.IsNullOrWhiteSpace(mediaJson))
+        {
+            return;
+        }
+
+        var mediaMap = JsonSerializer.Deserialize<Dictionary<string, string>>(mediaJson);
+        if (mediaMap == null)
+        {
+            return;
+        }
+
+        foreach (var mediaItem in mediaMap)
+        {
+            var archiveEntry = zipArchive.GetEntry(mediaItem.Key);
+            if (archiveEntry == null)
+            {
+                continue;
+            }
+
+            using var entryStream = archiveEntry.Open();
+            using var output = new MemoryStream();
+            await entryStream.CopyToAsync(output);
+
+            collection.AddEmbeddedMediaFile(mediaItem.Value, output.ToArray());
+        }
     }
 
     public async Task<string> WriteCollectionFile(string dbFile, AnkiCollection collection)

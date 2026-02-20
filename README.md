@@ -223,10 +223,40 @@ var noteType = new AnkiNoteType(
 );
 ```
 
+### Add Media Files to `.apkg`
+
+Register media files on the collection before export. Use the same file name in your card HTML/CSS (for example in `<img src="logo.png" />` or CSS `background-image: url("watermark.png")`).
+
+```csharp
+var collection = new AnkiCollection();
+
+collection.AddMediaFile(@"C:\assets\logo.png");
+collection.AddMediaFile(@"C:\assets\company-watermark.png", "watermark.png");
+
+await AnkiFileWriter.WriteToFileAsync("MyCollection.apkg", collection);
+```
+
+Notes:
+
+- Missing media files cause export to fail.
+- Media names inside the package must be unique (case-insensitive).
+- File names are referenced exactly as used in your note/card content.
+
 ### Read `AnkiCollection` from `.apkg` file
 
 ``` csharp
 AnkiCollection collection = await AnkiFileReader.ReadFromFileAsync("collection.apkg");
+```
+
+Quick media access after reading:
+
+```csharp
+AnkiCollection collection = await AnkiFileReader.ReadFromFileAsync("collection.apkg");
+
+foreach (var media in collection.EmbeddedMediaFiles)
+{
+    Console.WriteLine($"{media.Name} ({media.Content.Length} bytes)");
+}
 ```
 
 ### Write `AnkiCollection` to `.apkg` file

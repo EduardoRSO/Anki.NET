@@ -51,16 +51,33 @@ public static class AnkiFileWriter
     public static async Task WriteToStreamAsync(Stream stream, AnkiCollection collection)
     {
         var collectionFilePath = Path.GetTempFileName();
-        await new CollectionFileHandler().WriteCollectionFile(collectionFilePath, collection);
-
         var mediaFilePath = Path.GetTempFileName();
-        await MediaFileHandler.WriteMediaFile(mediaFilePath, collection);
 
-        using var archive = new ZipArchive(stream, ZipArchiveMode.Create, true);
-        archive.CreateEntryFromFile(collectionFilePath, "collection.anki21");
-        archive.CreateEntryFromFile(mediaFilePath, "media");
+        try
+        {
+            await new CollectionFileHandler().WriteCollectionFile(collectionFilePath, collection);
+            var mediaEntries = await MediaFileHandler.WriteMediaFile(mediaFilePath, collection);
 
-        File.Delete(collectionFilePath);
-        File.Delete(mediaFilePath);
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Create, true);
+            archive.CreateEntryFromFile(collectionFilePath, "collection.anki21");
+            archive.CreateEntryFromFile(mediaFilePath, "media");
+
+            foreach (var mediaEntry in mediaEntries)
+            {
+                archive.CreateEntryFromFile(mediaEntry.SourceFilePath, mediaEntry.ArchiveName);
+            }
+        }
+        finally
+        {
+            if (File.Exists(collectionFilePath))
+            {
+                File.Delete(collectionFilePath);
+            }
+
+            if (File.Exists(mediaFilePath))
+            {
+                File.Delete(mediaFilePath);
+            }
+        }
     }
 }
